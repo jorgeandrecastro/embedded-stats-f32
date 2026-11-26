@@ -1,42 +1,36 @@
 [![Crates.io](https://img.shields.io/crates/v/embedded-stats-f32.svg)](https://crates.io/crates/embedded-stats-f32)
 [![Docs.rs](https://docs.rs/embedded-stats-f32/badge.svg)](https://docs.rs/embedded-stats-f32)
-[![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-blue.svg)](https://opensource.org/licenses/MIT)
 
 # embedded-stats-f32
-> Statistiques `f32` `no_std` : moyenne, variance, écart type, moyenne streaming  zéro dépendance externe, zéro `unsafe`, rejet garanti des `NaN` et `±inf` pour une meilleure approche numérique et gestion des edge cases Validée sur RP2350b de Waveshare avec 1082 iterations sur un compteur/timer allant de 0 à 1082 .
+> `no_std` `f32` statistics: mean, variance, standard deviation, and streaming mean. No external dependencies, no `unsafe`, and guaranteed rejection of `NaN` and `±inf` for improved numerical robustness and edge-case handling. Validated on a Waveshare RP2350B with 1,082 iterations on a counter/timer ranging from 0 to 1,082.
 
 ---
 
-## 🚀 Version 0.3.0 : Streaming renforcé & robuste
+### 🧠 New streaming features
 
-La version 0.3.0 transforme `StreamingStats` en un moteur statistique embarqué complet, stable pour systèmes temps réel.
+Streaming calculations:
 
----
+- `running_variance()` → running variance (Welford)
+- `running_std_dev()` → running standard deviation
 
-### 🧠 Nouvelles fonctionnalités streaming
-
-Ajout des calculs en streaming :
-
-- `running_variance()` → variance en ligne (Welford)
-- `running_std_dev()` → écart type en ligne
-
-Ces méthodes utilisent l’état interne (`mean`, `m2`, `count`) pour garantir :
-- O(1) mémoire
-- calcul incrémental stable
-- compatibilité capteurs temps réel
+These methods use the internal state (`mean`, `m2`, `count`) to provide:
+- O(1) memory usage
+- stable incremental calculations
+- compatibility with real-time sensors
 
 ---
 
-### ⚙️ Robustesse
+### ⚙️ Robustness
 
-- validation stricte de l’état interne
-- protection contre corruption après `NaN` / `±inf`
-- cohérence batch vs streaming
-- stabilité numérique renforcée sur longues séries
+- strict validation of internal state
+- protection against corruption from `NaN` / `±inf`
+- consistency between batch and streaming calculations
+- improved numerical stability for long sequences
 
 ---
 
-### 🧪 Exemple
+### 🧪 Example
 
 ```rust
 use embedded_stats_f32::{StreamingStats, StatsError};
@@ -54,51 +48,51 @@ let var  = acc.running_variance().unwrap();
 let std  = acc.running_std_dev().unwrap();
 ```
 
-# Update version 0.2.0  protection NaN/inf
+# Version 0.2.0 update: NaN/inf protection
 
-La version 0.1.0 était **dangereuse en production embarquée** : un `NaN` ou un `±inf`
-entrant dans l'accumulateur corrompait silencieusement toutes les mesures suivantes,
-sans aucune remontée d'erreur.
+Version 0.1.0 was **unsafe for embedded production use**: a `NaN` or `±inf`
+entering the accumulator silently corrupted all subsequent measurements,
+without reporting an error.
 
-La version 0.2.0 introduit :
-- `StatsError::NonFiniteValue`:nouveau variant d'erreur explicite
-- `ensure_finite()`:garde centrale unique, appelée à chaque entrée
-- `kahan_sum_checked()`:fail-fast dès la première valeur non-finie
-- `StreamingStats::update()`:nouvelle signature `-> Result<(), StatsError>` :
-  l'état interne est **inaltérable** en cas de rejet, `count` et `mean` restent cohérents
-- Garde défensive `check_state()` dans `mean()` : protection contre tout état corrompu
+Version 0.2.0 introduced:
+- `StatsError::NonFiniteValue`: a new, explicit error variant
+- `ensure_finite()`: a single central guard called for every input
+- `kahan_sum_checked()`: fails fast on the first non-finite value
+- `StreamingStats::update()`: a new `-> Result<(), StatsError>` signature;
+  internal state remains **unchanged** when an input is rejected, keeping `count` and `mean` consistent
+- A defensive `check_state()` guard in `mean()` to protect against corrupted state
 
-**Migrer depuis 0.1.0 :**
+**Migrating from 0.1.0:**
 ```rust
-// Avant (0.1.0) silencieux, dangereux
+// Before (0.1.0): silent and unsafe
 acc.update(x);
 
-// Après (0.2.0)  explicite, sûr
+// After (0.2.0): explicit and safe
 acc.update(x)?;
 ```
 
 ---
 
-## Fonctionnalités
+## Features
 
-- `#![no_std]` :fonctionne sans bibliothèque standard
-- `#![forbid(unsafe_code)]` :100 % safe Rust
-- Pas de `libm`, pas de `std`
-- Rejet **fail-fast** des `NaN` et `±inf`  aucune contamination silencieuse
-- Sommation compensée de **Kahan** pour `mean` et `variance`
-- Moyenne streaming par l'algorithme de **Welford** (O(1) mémoire)
-- Écart type via [`embedded-f32-sqrt`](https://crates.io/crates/embedded-f32-sqrt) (Newton-Raphson, arithmétique logicielle)
+- `#![no_std]`: works without the standard library
+- `#![forbid(unsafe_code)]`: 100% safe Rust
+- No `libm`, no `std`
+- **Fail-fast** rejection of `NaN` and `±inf`; no silent contamination
+- **Kahan** compensated summation for `mean` and `variance`
+- Streaming mean using **Welford's** algorithm (O(1) memory)
+- Standard deviation via [`embedded-f32-sqrt`](https://crates.io/crates/embedded-f32-sqrt) (Newton–Raphson, software arithmetic)
 
 ---
 
-## Fonctions disponibles
+## Available functions
 
-| Fonction / Type | Description |
+| Function / Type | Description |
 |---|---|
-| `mean(&[f32])` | Moyenne arithmétique (Kahan) |
-| `variance(&[f32])` | Variance de population (diviseur N) |
-| `std_dev(&[f32])` | Écart type (= √variance) |
-| `StreamingStats` | Moyenne en ligne de Welford, O(1) |
+| `mean(&[f32])` | Arithmetic mean (Kahan) |
+| `variance(&[f32])` | Population variance (divisor N) |
+| `std_dev(&[f32])` | Standard deviation (= √variance) |
+| `StreamingStats` | Welford running mean, O(1) |
 
 ---
 
@@ -106,68 +100,68 @@ acc.update(x)?;
 
 ```toml
 [dependencies]
-embedded-stats-f32 = "0.3.0"
+embedded-stats-f32 = "0.4"
 ```
 
 ---
 
-## Utilisation
+## Usage
 
 ```rust
 use embedded_stats_f32::{mean, variance, std_dev, StreamingStats, StatsError};
 
 let data = [2.0_f32, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0];
 
-// Moyenne
+// Mean
 let m = mean(&data).unwrap();
 // → 5.0
 
-// Variance de population
+// Population variance
 let v = variance(&data).unwrap();
 // → 4.0
 
-// Écart type
+// Standard deviation
 let s = std_dev(&data).unwrap();
 // → 2.0
 
-// Moyenne streaming : O(1) mémoire, aucun tableau à stocker
+// Streaming mean: O(1) memory, no array to store
 let mut acc = StreamingStats::new();
 for &x in &data { acc.update(x).unwrap(); }
 let ms = acc.mean().unwrap();
 // → 5.0
 
-// NaN rejeté, état interne préservé
+// NaN rejected; internal state is preserved
 assert_eq!(acc.update(f32::NAN), Err(StatsError::NonFiniteValue));
-assert_eq!(acc.count(), 8); // inchangé
+assert_eq!(acc.count(), 8); // unchanged
 
-// Tranche vide → StatsError::EmptySlice
+// Empty slice → StatsError::EmptySlice
 assert_eq!(mean(&[] as &[f32]), Err(StatsError::EmptySlice));
 
-// Valeur infinie → StatsError::NonFiniteValue
+// Infinite value → StatsError::NonFiniteValue
 assert_eq!(mean(&[f32::INFINITY]), Err(StatsError::NonFiniteValue));
 ```
 
 ---
 
-## Erreurs
+## Errors
 
-Toutes les fonctions retournent `Result<f32, StatsError>`.
+All functions return `Result<f32, StatsError>`.
 
 | Variant | Cause |
 |---|---|
-| `StatsError::EmptySlice` | Tranche vide ou accumulateur non alimenté |
-| `StatsError::NonFiniteValue` | `NaN` ou `±inf` dans les données ou le résultat |
+| `StatsError::EmptySlice` | Empty slice or uninitialized accumulator |
+| `StatsError::NonFiniteValue` | `NaN` or `±inf` in the input data or result |
 
 ---
 
-## Algorithmes
+## Algorithms
 
 ### Kahan (`mean`, `variance`)
 
-Réduit l'erreur d'arrondi accumulée de O(Nε) à O(ε), avec validation fail-fast :
+Reduces accumulated rounding error from O(Nε) to O(ε), with fail-fast validation:
 
 ```
-ensure_finite(x)?   ← rejet immédiat si NaN/inf
+ensure_finite(x)?   ← immediately reject NaN/inf
 y    = x - comp
 t    = sum + y
 comp = (t - sum) - y
@@ -176,38 +170,38 @@ sum  = t
 
 ### Welford (`StreamingStats`)
 
-Mise à jour incrémentale O(1), stable pour des millions de points :
+O(1) incremental update, stable for millions of data points:
 
 ```
-ensure_finite(x)?                          ← état préservé si rejet
+ensure_finite(x)?                          ← state is preserved if rejected
 mean_n = mean_{n-1} + (x_n − mean_{n-1}) / n
 ```
 
-### Écart type
+### Standard deviation
 
-Délégué à [`embedded-f32-sqrt`](https://crates.io/crates/embedded-f32-sqrt) :
-estimation initiale IEEE 754 puis 5 itérations Newton-Raphson.
-Erreur relative < 1 ULP `f32`, en arithmétique logicielle pure.
+Delegated to [`embedded-f32-sqrt`](https://crates.io/crates/embedded-f32-sqrt):
+IEEE 754 initial estimate followed by 5 Newton–Raphson iterations.
+Relative error < 1 `f32` ULP, using pure software arithmetic.
 
 ---
 
-## Compatibilité
+## Compatibility
 
-| Cible | Statut |
+| Target | Status |
 |---|---|
 | `thumbv6m-none-eabi` (RP2040, Cortex-M0+) | ✅ |
 | `thumbv8m.main-none-eabihf` (RP2350, Cortex-M33) | ✅ |
 | `thumbv7em-none-eabihf` (STM32, Cortex-M4F) | ✅ |
-| tout target `no_std` | ✅ |
+| Any `no_std` target | ✅ |
 
-`.cargo/config.toml` pour Pico (RP2040) :
+`.cargo/config.toml` for Pico (RP2040):
 
 ```toml
 [build]
 target = "thumbv6m-none-eabi"
 ```
 
-Pour Pico 2 (RP2350) :
+For Pico 2 (RP2350):
 
 ```toml
 [build]
@@ -216,15 +210,16 @@ target = "thumbv8m.main-none-eabihf"
 
 ---
 
-## Licence
+## 🛡️ License
 
-Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier
-selon les termes de la **Licence Publique Générale GNU** telle que publiée par la
-Free Software Foundation, soit la version 2 de la licence, soit (à votre choix)
-n'importe quelle version ultérieure.
+Licensed under either of:
 
-Ce programme est distribué dans l'espoir qu'il sera utile, mais **sans aucune garantie**.
+    MIT license (http://opensource.org/licenses/MIT)
 
-Voir le fichier `LICENSE` ou [gnu.org/licenses](https://www.gnu.org/licenses/) pour les détails.
+    Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
 
-**Copyright (C) 2026 Jorge Andre Castro** — Licence GNU GPL v2 ou ultérieure.
+at your option.
+
+## 🦅 About
+
+Developed by Jorge Andre Castro.

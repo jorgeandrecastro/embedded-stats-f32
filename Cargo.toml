@@ -1,10 +1,10 @@
 [package]
 name        = "embedded-stats-f32"
-version     = "0.3.0"
+version     = "0.4.0"
 edition     = "2024"
 authors     = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
-license     = "GPL-2.0-or-later"
-description = "Statistiques f32 no_std : moyenne, variance, écart type, moyenne streaming , zéro unsafe"
+license = "MIT OR Apache-2.0"
+description = "no_std f32 statistics: mean, variance, standard deviation, streaming mean; no unsafe"
 repository  = "https://github.com/jorgeandrecastro/embedded-stats-f32"
 documentation = "https://docs.rs/embedded-stats-f32"
 readme      = "README.md"
@@ -12,10 +12,10 @@ keywords    = ["statistics", "fixed-point", "no-std", "embedded", "math"]
 categories  = ["mathematics", "no-std", "embedded"]
 
 [dependencies]
-embedded-f32-sqrt = "0.2.0"
+embedded-f32-sqrt = "1.0.0"
 
 [profile.release]
-opt-level     = 3 #TRapidite
+opt-level     = 3 # Fast performance
 lto           = true  # Link-Time Optimization
 codegen-units = 1
 panic         = "abort"

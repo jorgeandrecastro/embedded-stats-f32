@@ -1,27 +1,21 @@
 // Copyright (C) 2026 Jorge Andre Castro
-//
-// Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier
-// selon les termes de la Licence Publique Générale GNU telle que publiée par la
-// Free Software Foundation, soit la version 2 de la licence, soit (à votre convention)
-// n'importe quelle version ultérieure.
-
 //! # embedded-stats-f32
-//! [`StreamingStats`] moyenne + variance + écart type en streaming (Welford)
+//! [`StreamingStats`] provides streaming mean, variance, and standard deviation (Welford)
 //!
-//! Statistiques `f32` pour systèmes embarqués `no_std`.
+//! `f32` statistics for `no_std` embedded systems.
 //!
-//! Sans dépendance, sans `unsafe`, sans FPU requise.
+//! No dependencies, no `unsafe`, and no FPU required.
 //!
-//! Fournit :
-//! - [`mean`]           moyenne arithmétique sur une tranche
-//! - [`variance`]       variance (population, non corrigée)
-//! - [`std_dev`]        écart type (= √variance)
-//! - [`StreamingStats`]  moyenne en ligne (Welford), O(1) mémoire
+//! Provides:
+//! - [`mean`]           arithmetic mean of a slice
+//! - [`variance`]       population variance (uncorrected)
+//! - [`std_dev`]        standard deviation (= √variance)
+//! - [`StreamingStats`]  running mean (Welford), O(1) memory
 //!
-//! Toutes les fonctions rejettent les valeurs non-finies (`NaN`, `±inf`)
-//! via [`StatsError::NonFiniteValue`].
+//! All functions reject non-finite values (`NaN`, `±inf`)
+//! with [`StatsError::NonFiniteValue`].
 //!
-//! ## Exemple rapide
+//! ## Quick example
 //!
 //! ```rust
 //! use embedded_stats_f32::{mean, variance, std_dev, StreamingStats};
@@ -43,20 +37,20 @@
 
 use embedded_f32_sqrt::sqrt;
 
-///  Erreurs EmptySlice et NonFiniteValue pour la roboustesse du systeme 
+/// Errors for empty input and non-finite values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatsError {
-    /// La tranche (ou l'accumulateur) est vide : le calcul est impossible.
+    /// The slice or accumulator is empty, so the calculation cannot be performed.
     EmptySlice,
-    /// Une valeur `NaN` ou infinie a été détectée dans les données.
+    /// A `NaN` or infinite value was found in the data.
     NonFiniteValue,
 }
 
-// Garde centrale
+// Central guard
 
-/// Vérifie qu'une valeur `f32` est finie (`!NaN`, `!±inf`).
+/// Checks that an `f32` value is finite (not `NaN` or `±inf`).
 ///
-/// Point unique de validation  évite de dupliquer la logique dans chaque fonction.
+/// A single validation point avoids duplicating this logic in each function.
 #[inline]
 fn ensure_finite(x: f32) -> Result<f32, StatsError> {
     if x.is_finite() {
@@ -66,19 +60,19 @@ fn ensure_finite(x: f32) -> Result<f32, StatsError> {
     }
 }
 
-//Moyenne 
+// Mean
 
-/// Calcule la moyenne arithmétique d'une tranche `f32`.
+/// Computes the arithmetic mean of an `f32` slice.
 ///
-/// Utilise la sommation compensée de Kahan pour minimiser l'erreur
-/// d'arrondi sur les grandes tranches.
+/// Uses Kahan compensated summation to minimize rounding error
+/// for large slices.
 ///
-/// # Erreurs
+/// # Errors
 ///
-/// - [`StatsError::EmptySlice`]      tranche vide
-/// - [`StatsError::NonFiniteValue`] `NaN` ou `±inf` dans les données
+/// - [`StatsError::EmptySlice`]      the slice is empty
+/// - [`StatsError::NonFiniteValue`] the data contains `NaN` or `±inf`
 ///
-/// # Exemples
+/// # Examples
 ///
 /// ```rust
 /// use embedded_stats_f32::{mean, StatsError};
@@ -96,16 +90,16 @@ pub fn mean(data: &[f32]) -> Result<f32, StatsError> {
     Ok(sum / data.len() as f32)
 }
 
-//  Variance 
+// Variance
 
-/// Calcule la variance de population (non corrigée, diviseur N) d'une tranche `f32`.
+/// Computes the population variance (uncorrected, divisor N) of an `f32` slice.
 ///
-/// # Erreurs
+/// # Errors
 ///
-/// - [`StatsError::EmptySlice`]     tranche vide
-/// - [`StatsError::NonFiniteValue`] `NaN` ou `±inf` dans les données ou dans le résultat
+/// - [`StatsError::EmptySlice`]     the slice is empty
+/// - [`StatsError::NonFiniteValue`] the data or result contains `NaN` or `±inf`
 ///
-/// # Exemples
+/// # Examples
 ///
 /// ```rust
 /// use embedded_stats_f32::{variance, StatsError};
@@ -137,17 +131,17 @@ pub fn variance(data: &[f32]) -> Result<f32, StatsError> {
     ensure_finite(result)
 }
 
-//  Écart type
-/// Calcule l'écart type de population (= √variance) d'une tranche `f32`.
+// Standard deviation
+/// Computes the population standard deviation (= √variance) of an `f32` slice.
 ///
-/// Utilise [`embedded_f32_sqrt::sqrt`] (Newton-Raphson, pas de FPU requise).
+/// Uses [`embedded_f32_sqrt::sqrt`] (Newton–Raphson; no FPU required).
 ///
-/// # Erreurs
+/// # Errors
 ///
-/// - [`StatsError::EmptySlice`]      tranche vide
-/// - [`StatsError::NonFiniteValue`]  `NaN` ou `±inf` dans les données ou le résultat
+/// - [`StatsError::EmptySlice`]      the slice is empty
+/// - [`StatsError::NonFiniteValue`]  the data or result contains `NaN` or `±inf`
 ///
-/// # Exemples
+/// # Examples
 ///
 /// ```rust
 /// use embedded_stats_f32::{std_dev, StatsError};
@@ -159,25 +153,25 @@ pub fn variance(data: &[f32]) -> Result<f32, StatsError> {
 pub fn std_dev(data: &[f32]) -> Result<f32, StatsError> {
     let v = variance(data)?;
 
-    // clamp défensif
+    // Defensive clamp.
     let v = if v < 0.0 { 0.0 } else { v };
-    // Clamp défensif : peut être légèrement négatif à cause des erreurs flottantes
+    // Floating-point errors can make the variance slightly negative.
     let s = sqrt(v).map_err(|_| StatsError::NonFiniteValue)?;
     ensure_finite(s)
 }
 
-// Moyenne streaming (Welford) 
+// Streaming mean (Welford)
 
-/// Accumulateur de moyenne en ligne, O(1) mémoire.
+/// Streaming mean accumulator with O(1) memory usage.
 ///
-/// Implémente la mise à jour incrémentale de Welford :
+/// Implements Welford's incremental update:
 /// ```text
 /// mean_n = mean_{n-1} + (x_n − mean_{n-1}) / n
 /// ```
-/// Stable numériquement même pour des millions de points.
-/// Rejette les valeurs non-finies sans corrompre l'état interne.
+/// Numerically stable, even for millions of data points.
+/// Rejects non-finite values without corrupting the internal state.
 ///
-/// # Exemples
+/// # Examples
 ///
 /// ```rust
 /// use embedded_stats_f32::{StreamingStats, StatsError};
@@ -188,7 +182,7 @@ pub fn std_dev(data: &[f32]) -> Result<f32, StatsError> {
 /// assert!((s.mean().unwrap() - 3.0).abs() < 1e-6);
 /// assert_eq!(s.count(), 5);
 ///
-/// // NaN rejeté, état interne préservé
+/// // NaN is rejected; the internal state is preserved.
 /// assert_eq!(s.update(f32::NAN), Err(StatsError::NonFiniteValue));
 /// assert_eq!(s.count(), 5);
 /// ```
@@ -200,16 +194,16 @@ pub struct StreamingStats {
 }
 
 impl StreamingStats {
-    /// Crée un accumulateur vide.
+    /// Creates an empty accumulator.
     #[inline]
     pub const fn new() -> Self {
         Self { count: 0, mean: 0.0 , m2: 0.0 }
     }
 
-    /// Intègre une nouvelle observation.
+    /// Adds a new observation.
     ///
-    /// Retourne [`StatsError::NonFiniteValue`] si `x` est `NaN` ou `±inf`.
-    /// En cas d'erreur, l'état interne est **inchangé**.
+    /// Returns [`StatsError::NonFiniteValue`] if `x` is `NaN` or `±inf`.
+    /// On error, the internal state remains **unchanged**.
     #[inline]
     pub fn update(&mut self, x: f32) -> Result<(), StatsError> {
        let x = ensure_finite(x)?;
@@ -225,13 +219,13 @@ impl StreamingStats {
        Ok(())
     }    
 
-    /// Retourne la moyenne courante.
+    /// Returns the current mean.
     ///
-    /// # Erreurs
+    /// # Errors
     ///
-    /// - [`StatsError::EmptySlice`]     : aucune observation intégrée
-    /// - [`StatsError::NonFiniteValue`] : état interne corrompu (théoriquement impossible
-    ///   via [`update`](StreamingStats::update), garde de sécurité défensive)
+    /// - [`StatsError::EmptySlice`]: no observations have been added
+    /// - [`StatsError::NonFiniteValue`]: the internal state is corrupted (theoretically
+    ///   impossible via [`update`](StreamingStats::update); this is a defensive check)
     #[inline]
     pub fn mean(&self) -> Result<f32, StatsError> {
         if self.count == 0 {
@@ -241,22 +235,22 @@ impl StreamingStats {
         Ok(self.mean)
     }
 
-    /// Retourne le nombre d'observations intégrées.
+    /// Returns the number of observations added.
     #[inline]
     pub const fn count(&self) -> u32 {
         self.count
     }
 
-    /// Remet l'accumulateur à zéro.
+    /// Resets the accumulator.
     #[inline]
     pub fn reset(&mut self) {
         self.count = 0;
         self.mean  = 0.0;
-        // Remise à zéro de m2 pour éviter les incohérences si on continue à utiliser l'accumulateur après reset.
+        // Reset m2 to avoid inconsistencies if the accumulator is reused.
         self.m2    = 0.0;
     }
 
-    /// Garde défensive : vérifie que l'état interne est cohérent.
+    /// Defensive check that verifies the internal state is consistent.
     #[inline]
    fn check_state(&self) -> Result<(), StatsError> {
     if self.mean.is_finite() && self.m2.is_finite() {
@@ -265,7 +259,7 @@ impl StreamingStats {
         Err(StatsError::NonFiniteValue)
     }
    }
-  /// Variance de population (diviseur N) en streaming.
+  /// Computes the streaming population variance (divisor N).
   #[inline]
   pub fn running_variance(&self) -> Result<f32, StatsError> {
     if self.count == 0 {
@@ -280,7 +274,7 @@ impl StreamingStats {
     ensure_finite(v)
   }
 
-/// Écart type en streaming (= √variance).
+/// Computes the streaming standard deviation (= √variance).
 #[inline]
 pub fn running_std_dev(&self) -> Result<f32, StatsError> {
     let v = self.running_variance()?;
@@ -297,12 +291,12 @@ impl Default for StreamingStats {
     }
 }
 
-// Utilitaire interne 
+// Internal utility
 
-/// Sommation compensée de Kahan avec validation  fail-fast sur NaN/inf.
+/// Kahan compensated summation with fail-fast validation for `NaN`/`inf`.
 ///
-/// Réduit l'erreur d'arrondi de O(Nε) à O(ε).
-/// Retourne [`StatsError::NonFiniteValue`] dès la première valeur non-finie.
+/// Reduces rounding error from O(Nε) to O(ε).
+/// Returns [`StatsError::NonFiniteValue`] on the first non-finite value.
 #[inline]
 fn kahan_sum_checked(data: &[f32]) -> Result<f32, StatsError> {
     let mut sum  = 0.0_f32;
@@ -320,16 +314,16 @@ fn kahan_sum_checked(data: &[f32]) -> Result<f32, StatsError> {
 }
 
 
-// Tests 
+// Tests
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // Dataset de référence Wikipedia (variance = 4.0, std = 2.0, mean = 5.0)
+    // Wikipedia reference dataset (variance = 4.0, std = 2.0, mean = 5.0).
     const DATA: [f32; 8] = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0];
 
-    //  mean 
+    // Mean
 
     #[test]
     fn test_mean_reference() {
@@ -362,7 +356,7 @@ mod tests {
         assert_eq!(mean(&[f32::NEG_INFINITY]), Err(StatsError::NonFiniteValue));
     }
 
-    //  variance 
+    // Variance
 
     #[test]
     fn test_variance_reference() {
@@ -391,7 +385,7 @@ mod tests {
         assert_eq!(variance(&[f32::INFINITY, 1.0]), Err(StatsError::NonFiniteValue));
     }
 
-    //  std_dev 
+    // Standard deviation
 
     #[test]
     fn test_std_dev_reference() {
@@ -409,7 +403,7 @@ mod tests {
         assert_eq!(std_dev(&[f32::NAN]), Err(StatsError::NonFiniteValue));
     }
 
-    //  StreamingStats
+    // StreamingStats
 
     #[test]
     fn test_streaming_mean_reference() {
@@ -430,9 +424,9 @@ mod tests {
         let mut acc = StreamingStats::new();
         acc.update(1.0).unwrap();
         acc.update(2.0).unwrap();
-        // NaN rejeté
+        // NaN is rejected.
         assert_eq!(acc.update(f32::NAN), Err(StatsError::NonFiniteValue));
-        // count et mean inchangés
+        // Count and mean remain unchanged.
         assert_eq!(acc.count(), 2);
         assert!((acc.mean().unwrap() - 1.5).abs() < 1e-6);
     }
@@ -502,7 +496,7 @@ mod tests {
 
     let mean = acc.mean().unwrap();
 
-    // moyenne attendue ≈ 499.5
+    // Expected mean ≈ 499.5.
     assert!((mean - 499.5).abs() < 1e-2);
   }
 
